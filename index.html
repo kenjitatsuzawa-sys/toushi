@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>積立投資シミュレーター</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-color: #fafafa;
+      --card-bg-light: #f5f4ef;
+      --card-bg-purple: #f0f0fe;
+      --accent-purple: #5b50e6;
+      --accent-green: #2db367;
+      --accent-blue: #3282e6;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --border-color: #e5e7eb;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 0 20px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 24px;
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 12px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .input-group label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #4b5563;
+      margin-bottom: 6px;
+    }
+
+    .input-group input {
+      padding: 10px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      outline: none;
+      background: #fff;
+    }
+
+    .input-group input:focus {
+      border-color: var(--accent-purple);
+    }
+
+    /* 放置期間カード */
+    .phase2-card {
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 20px;
+      background: #fff;
+      margin-bottom: 24px;
+    }
+
+    .toggle-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #ccc;
+      transition: .3s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider { background-color: var(--accent-purple); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    /* サマリーカード */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .summary-card {
+      padding: 16px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card-light { background-color: var(--card-bg-light); }
+    .card-purple { background-color: var(--card-bg-purple); }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .card-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .card-purple .card-value {
+      color: var(--accent-purple);
+    }
+
+    .card-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* タブ */
+    .tab-container {
+      display: flex;
+      gap: 4px;
+      background: #e5e7eb;
+      padding: 3px;
+      border-radius: 10px;
+      width: fit-content;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 8px 16px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #fff;
+      color: var(--text-main);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    /* 凡例 */
+    .legend-container {
+      display: flex;
+      gap: 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #4b5563;
+      margin-bottom: 16px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-box {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+    }
+
+    /* テーブル */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th, td {
+      border: 1px solid var(--border-color);
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      text-align: right;
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <h1>積立投資シミュレーター</h1>
+
+  <!-- 入力エリア -->
+  <div class="section-title">フェーズ1：積立期間</div>
+  <div class="grid-4">
+    <div class="input-group">
+      <label>元本（円）</label>
+      <input type="text" id="principal" value="1,000,000">
+    </div>
+    <div class="input-group">
+      <label>毎月の積立額（円）</label>
+      <input type="text" id="monthly" value="30,000">
+    </div>
+    <div class="input-group">
+      <label>積立月数</label>
+      <input type="text" id="months" value="120">
+    </div>
+    <div class="input-group">
+      <label>年利（%）</label>
+      <input type="text" id="rateInvest" value="5">
+    </div>
+  </div>
+
+  <div class="phase2-card">
+    <label class="toggle-header">
+      <span class="switch">
+        <input type="checkbox" id="enablePhase2" checked>
+        <span class="slider"></span>
+      </span>
+      <span class="section-title" style="margin:0;">フェーズ2：放置期間を追加</span>
+    </label>
+    
+    <div id="phase2Inputs" class="grid-2">
+      <div class="input-group">
+        <label>放置月数</label>
+        <input type="text" id="holdMonths" value="120">
+      </div>
+      <div class="input-group">
+        <label>放置期間の年利（%）</label>
+        <input type="text" id="rateHold" value="5">
+      </div>
+    </div>
+  </div>
+
+  <!-- サマリーカード -->
+  <div class="summary-grid">
+    <div class="summary-card card-light">
+      <div class="card-title">積立終了時残高</div>
+      <div class="card-value" id="cardInvestEnd">¥0</div>
+      <div class="card-sub" id="cardInvestYears">0.0年後</div>
+    </div>
+    <div class="summary-card card-light">
+      <div class="card-title">総投資額</div>
+      <div class="card-value" id="cardTotalInvested">¥0</div>
+      <div class="card-sub">&nbsp;</div>
+    </div>
+    <div class="summary-card card-purple" id="cardHoldEndContainer">
+      <div class="card-title">放置後の最終残高</div>
+      <div class="card-value" id="cardFinalEnd">¥0</div>
+      <div class="card-sub" id="cardHoldYears">さらに0.0年放置</div>
+    </div>
+    <div class="summary-card card-purple" id="cardProfitContainer">
+      <div class="card-title">放置で増えた額</div>
+      <div class="card-value" id="cardHoldProfit">¥0</div>
+      <div class="card-sub" id="cardHoldProfitRate">利益率 0.0%</div>
+    </div>
+  </div>
+
+  <!-- タブ切り替え -->
+  <div class="tab-container">
+    <button class="tab-btn active" onclick="switchTab('graph')">グラフ</button>
+    <button class="tab-btn" onclick="switchTab('table')">推移表</button>
+  </div>
+
+  <!-- グラフ表示エリア -->
+  <div id="graphView">
+    <div class="legend-container">
+      <div class="legend-item"><div class="legend-box" style="background:#818cf8;"></div>元本累計</div>
+      <div class="legend-item"><div class="legend-box" style="background:#2db367;"></div>積立期間の運用益</div>
+      <div class="legend-item" id="legendHold"><div class="legend-box" style="background:#3282e6;"></div>放置期間の運用益</div>
+    </div>
+    <div style="position: relative; height:350px; width:100%">
+      <canvas id="myChart"></canvas>
+    </div>
+  </div>
+
+  <!-- 推移表表示エリア -->
+  <div id="tableView" class="hidden">
+    <div id="table-area"></div>
+  </div>
+
+  <script>
+    let myChart = null;
+
+    function parseNum(val) {
+      if (!val) return 0;
+      const num = parseFloat(val.toString().replace(/,/g, ''));
+      return isNaN(num) ? 0 : num;
+    }
+
+    function formatNum(val) {
+      if (val === '' || val === undefined || val === null) return '';
+      const parts = val.toString().split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return parts.join('.');
+    }
+
+    function formatYen(val) {
+      return '¥' + Math.round(val).toLocaleString();
+    }
+
+    // イベントバインド
+    const inputIds = ['principal', 'monthly', 'months', 'rateInvest', 'holdMonths', 'rateHold'];
+    inputIds.forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', (e) => {
+        let clean = e.target.value.replace(/[^0-9.,]/g, '');
+        const raw = clean.replace(/,/g, '');
+        e.target.value = raw !== '' ? formatNum(raw) : '';
+        calculate();
+      });
+    });
+
+    document.getElementById('enablePhase2').addEventListener('change', (e) => {
+      const inputs = document.getElementById('phase2Inputs');
+      const card1 = document.getElementById('cardHoldEndContainer');
+      const card2 = document.getElementById('cardProfitContainer');
+      const legend = document.getElementById('legendHold');
+      if (e.target.checked) {
+        inputs.classList.remove('hidden');
+        card1.classList.remove('hidden');
+        card2.classList.remove('hidden');
+        legend.classList.remove('hidden');
+      } else {
+        inputs.classList.add('hidden');
+        card1.classList.add('hidden');
+        card2.classList.add('hidden');
+        legend.classList.add('hidden');
+      }
+      calculate();
+    });
+
+    function switchTab(tab) {
+      const btns = document.querySelectorAll('.tab-btn');
+      btns.forEach(b => b.classList.remove('active'));
+      if (tab === 'graph') {
+        btns[0].classList.add('active');
+        document.getElementById('graphView').classList.remove('hidden');
+        document.getElementById('tableView').classList.add('hidden');
+      } else {
+        btns[1].classList.add('active');
+        document.getElementById('graphView').classList.add('hidden');
+        document.getElementById('tableView').classList.remove('hidden');
+      }
+    }
+
+    function calculate() {
+      const principal = parseNum(document.getElementById('principal').value);
+      const monthly = parseNum(document.getElementById('monthly').value);
+      const investMonths = Math.floor(parseNum(document.getElementById('months').value));
+      const rateInvest = parseNum(document.getElementById('rateInvest').value) / 100;
+
+      const enablePhase2 = document.getElementById('enablePhase2').checked;
+      const holdMonths = enablePhase2 ? Math.floor(parseNum(document.getElementById('holdMonths').value)) : 0;
+      const rateHold = enablePhase2 ? parseNum(document.getElementById('rateHold').value) / 100 : 0;
+
+      const monthlyRateInvest = rateInvest / 12;
+      const monthlyRateHold = rateHold / 12;
+      const totalMonths = investMonths + holdMonths;
+
+      let currentTotal = principal;
+      let totalInvested = principal;
+      let investProfitAtEnd = 0;
+
+      const labels = [];
+      const principalData = [];
+      const investProfitData = [];
+      const holdProfitData = [];
+
+      let tableHtml = `<table>
+        <tr>
+          <th>経過時期</th>
+          <th>元本累計</th>
+          <th>積立運用益</th>
+          <th>放置運用益</th>
+          <th>最終評価額</th>
+        </tr>`;
+
+      for (let i = 0; i <= totalMonths; i++) {
+        if (i === 0) {
+          // 初期値
+        } else if (i <= investMonths) {
+          currentTotal = (currentTotal + monthly) * (1 + monthlyRateInvest);
+          totalInvested += monthly;
+        } else {
+          currentTotal = currentTotal * (1 + monthlyRateHold);
+        }
+
+        let pProfit = 0; // 積立運用益
+        let hProfit = 0; // 放置運用益
+
+        if (i <= investMonths) {
+          pProfit = Math.max(0, currentTotal - totalInvested);
+          if (i === investMonths) investProfitAtEnd = pProfit;
+        } else {
+          pProfit = investProfitAtEnd;
+          hProfit = Math.max(0, currentTotal - totalInvested - pProfit);
+        }
+
+        // X軸ラベル生成
+        let label = `${i}ヶ月`;
+        if (i === 0) label = '開始';
+        else if (i === investMonths) label = `${i}ヶ月${investMonths >= 12 ? ` (${(investMonths/12).toFixed(0)}年積立終了)` : ''}`;
+        else if (i % 12 === 0) label = `${i/12}年`;
+
+        labels.push(label);
+        principalData.push(Math.round(totalInvested));
+        investProfitData.push(Math.round(pProfit));
+        holdProfitData.push(Math.round(hProfit));
+
+        if (i % 12 === 0 || i === investMonths || i === totalMonths) {
+          tableHtml += `<tr>
+            <td style="text-align:center;">${i}ヶ月 (${(i/12).toFixed(1)}年)</td>
+            <td>${formatYen(totalInvested)}</td>
+            <td>${formatYen(pProfit)}</td>
+            <td>${formatYen(hProfit)}</td>
+            <td><strong>${formatYen(currentTotal)}</strong></td>
+          </tr>`;
+        }
+      }
+
+      tableHtml += '</table>';
+      document.getElementById('table-area').innerHTML = tableHtml;
+
+      // サマリーカードの更新
+      const investEndTotal = principalData[investMonths] + investProfitData[investMonths];
+      const finalTotal = principalData[totalMonths] + investProfitData[totalMonths] + holdProfitData[totalMonths];
+      
+      document.getElementById('cardInvestEnd').innerText = formatYen(investEndTotal);
+      document.getElementById('cardInvestYears').innerText = `${(investMonths/12).toFixed(1)}年後`;
+      document.getElementById('cardTotalInvested').innerText = formatYen(totalInvested);
+
+      if (enablePhase2) {
+        document.getElementById('cardFinalEnd').innerText = formatYen(finalTotal);
+        document.getElementById('cardHoldYears').innerText = `さらに ${(holdMonths/12).toFixed(1)}年放置`;
+        
+        const holdProfit = holdProfitData[totalMonths];
+        document.getElementById('cardHoldProfit').innerText = formatYen(holdProfit);
+        const profitRate = investEndTotal > 0 ? ((holdProfit / investEndTotal) * 100).toFixed(1) : 0;
+        document.getElementById('cardHoldProfitRate').innerText = `利益率 ${profitRate}%`;
+      }
+
+      // グラフ描画
+      if (myChart) myChart.destroy();
+      const ctx = document.getElementById('myChart').getContext('2d');
+      myChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: '元本累計',
+              data: principalData,
+              backgroundColor: '#818cf8',
+              categoryPercentage: 0.8,
+              barPercentage: 0.9
+            },
+            {
+              label: '積立期間の運用益',
+              data: investProfitData,
+              backgroundColor: '#2db367',
+              categoryPercentage: 0.8,
+              barPercentage: 0.9
+            },
+            {
+              label: '放置期間の運用益',
+              data: holdProfitData,
+              backgroundColor: '#3282e6',
+              categoryPercentage: 0.8,
+              barPercentage: 0.9
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              stacked: true,
+              grid: { display: false },
+              ticks: {
+                font: { size: 10 },
+                maxRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: 12
+              }
+            },
+            y: {
+              stacked: true,
+              ticks: {
+                callback: function(value) {
+                  return '¥' + (value / 10000) + '万';
+                },
+                font: { size: 10 }
+              },
+              grid: { color: '#f3f4f6' }
+            }
+          }
+        }
+      });
+    }
+
+    calculate();
+  </script>
+</body>
+</html>
